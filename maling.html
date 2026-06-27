@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Maling Simulator Extreme - Multiplatform Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: #080808;
+            color: #fff;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            overflow: hidden;
+        }
+
+        /* Top HUD */
+        .hud {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            width: 100%;
+            max-width: 1200px;
+            background: #111;
+            padding: 12px;
+            border: 2px solid #222;
+            border-radius: 8px;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+
+        .text-gold { color: #f1c40f; font-weight: bold; }
+        .text-red { color: #e74c3c; font-weight: bold; }
+        .text-blue { color: #3498db; font-weight: bold; }
+
+        /* Tombol Menu */
+        .menu-btn {
+            background: #2980b9;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            transition: 0.2s;
+        }
+        .menu-btn.store { background: #27ae60; }
+        .menu-btn.wa { background: #25d366; text-decoration: none; display: inline-block; }
+        .menu-btn.reset { background: #7f8c8d; }
+        .menu-btn:hover { opacity: 0.8; transform: scale(1.05); }
+
+        /* ARENA GAME RESPONSIF */
+        .arena {
+            width: 95vw;
+            max-width: 1200px;
+            height: 50vh; /* Dikurangi sedikit untuk ruang kontrol HP */
+            background: #111;
+            border: 4px solid #c0392b;
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(192, 57, 43, 0.4);
+        }
+
+        @media (min-width: 768px) {
+            .arena { height: 60vh; } /* Lebih tinggi jika dibuka di PC/Laptop */
+        }
+
+        /* Karakter Maling */
+        #player {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background-color: #34495e;
+            border: 3px solid #000;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            z-index: 10;
+            transform: translate(-50%, -50%);
+            transition: background-color 0.1s;
+        }
+
+        /* Lampu Sorot CCTV */
+        .security-light {
+            position: absolute;
+            width: 180px;
+            height: 180px;
+            background: radial-gradient(circle, rgba(231, 76, 60, 0.4) 0%, rgba(231, 76, 60, 0) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 2;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Barang Pajangan */
+        .item {
+            position: absolute;
+            padding: 6px 10px;
+            background: #2c3e50;
+            border: 2px solid #7f8c8d;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.7rem;
+            text-align: center;
+            z-index: 3;
+            transform: translate(-50%, -50%);
+            white-space: nowrap;
+        }
+
+        .item.bisa-diambil {
+            border-color: #f1c40f;
+            box-shadow: 0 0 10px #f1c40f;
+        }
+
+        /* KONTROL VIRTUAL (KHUSUS HP) */
+        .mobile-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            padding: 10px 20px;
+        }
+
+        /* D-PAD Virtual */
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 45px);
+            grid-template-rows: repeat(3, 45px);
+            gap: 5px;
+        }
+
+        .dpad-btn {
+            background: #222;
+            border: 2px solid #444;
+            color: #fff;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            acthive-bacground: #444;
+        }
+        .dpad-btn:active { background: #555; }
+
+        /* Tombol Ambil */
+        .action-container {
+            display: flex;
+            align-items: center;
+        }
+
+        .btn-grab {
+            width: 85px;
+            height: 85px;
+            background: #f1c40f;
+            color: #000;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            font-size: 0.9rem;
+            font-weight: bold;
+            box-shadow: 0 0 15px rgba(241, 196, 15, 0.4);
+        }
+        .btn-grab:active { background: #d4ac0d; transform: scale(0.95); }
+
+        /* Sembunyikan kontrol HP di PC/Laptop */
+        @media (min-width: 1025px) {
+            .mobile-controls { display: none; }
+        }
+
+        /* POP-UP / OVERLAY SYSTEM */
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            text-align: center;
+        }
+
+        .modal-content {
+            background: #151515;
+            padding: 25px;
+            border: 2px solid #333;
+            border-radius: 10px;
+            max-width: 450px;
+            width: 90%;
+        }
+
+        .modal-content h3 { margin-bottom: 15px; font-size: 1.6rem; color: #f1c40f;}
+        .modal-content button { width: 100%; margin: 8px 0; padding: 12px; font-weight: bold; cursor: pointer; }
+
+        .overlay h2 { font-size: 2.5rem; margin-bottom: 15px; }
+        .btn-action { padding: 12px 35px; font-size: 1.1rem; background: #c0392b; color: white; border: none; cursor: pointer; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="hud">
+        <div>🏦 Bank: <span id="txtBank" class="text-gold">Rp 0</span></div>
+        <div>🎒 Kantong: <span id="txtHasil" class="text-blue">Rp 0</span></div>
+        <div>⏱️ Waktu: <span id="txtWaktu" class="text-red">35</span>s</div>
+        
+        <button class="menu-btn store" onclick="bukaModal('storeModal')">🛒 Store</button>
+        <button class="menu-btn" onclick="bukaModal('settingsModal')">⚙️ Settings</button>
+        <a class="menu-btn wa" href="https://wa.me/6285880603747?text=Halo%20Admin" target="_blank">💬 WA chat me for more fitur!</a>
+    </div>
+
+    <div class="arena" id="arena">
+        <div class="security-light" id="laser"></div>
+        <div id="player">🥷</div>
+    </div>
+
+    <div class="desktop-hint" style="text-align: center; color: #666; font-size: 0.75rem; padding: 2px;">
+        <p class="pc-only">⌨️ PC/LAPTOP: Gerak pakai <b>W,A,S,D / Arah Panah</b>. Ambil pakai <b>[ SPASI ]</b>.</p>
+    </div>
+
+    <div class="mobile-controls">
+        <div class="dpad">
+            <div></div>
+            <div class="dpad-btn" id="btn-up">▲</div>
+            <div></div>
+            <div class="dpad-btn" id="btn-left">◀</div>
+            <div></div>
+            <div class="dpad-btn" id="btn-right">▶</div>
+            <div></div>
+            <div class="dpad-btn" id="btn-down">▼</div>
+            <div></div>
+        </div>
+        <div class="action-container">
+            <button class="btn-grab" id="btn-grab-item">AMBIL<br>📦</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="settingsModal">
+        <div class="modal-content">
+            <h3>⚙️ PENGATURAN</h3>
+            <button onclick="ubahKecepatanMaling()">Ubah Speed Maling (Saat ini: <span id="lblSpeed">8</span>)</button>
+            <button onclick="toggleSuara()">Mute / Unmute Suara</button>
+            <button class="menu-btn reset" onclick="resetTotalUang()">⚠️ RESET SEMUA SALDO BANK</button>
+            <button style="background: #e74c3c; color: white;" onclick="tutupModal('settingsModal')">Kembali</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="storeModal">
+        <div class="modal-content">
+            <h3>🛒 BLACK MARKET STORE</h3>
+            <p style="font-size:0.85rem; color:#aaa; margin-bottom:15px;">Belanja menggunakan Tabungan di <b>Saldo Bank</b> kamu!</p>
+            <button onclick="beliBuff('waktu')">⏱️ Tambah Waktu Dasar (+5 Detik) | Harga: Rp 15 Juta</button>
+            <button onclick="beliBuff('lambat')">🛑 Perlambat Gerak CCTV | Harga: Rp 25 Juta</button>
+            <button style="background: #e74c3c; color: white;" onclick="tutupModal('storeModal')">Keluar Toko</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="endScreen">
+        <h2 id="endTitle">MISI SELESAI</h2>
+        <p id="endDesc">Detail...</p>
+        <button class="btn-action" onclick="initGame()">Main Lagi</button>
+    </div>
+
+    <script>
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function playSound(freq, duration) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.frequency.value = freq;
+                osc.connect(gain); 
+                gain.connect(audioCtx.destination);
+                osc.start(); 
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) { console.log(e); }
+        }
+
+        let playerX = 50, playerY = 50;
+        let playerSpeed = 8;
+        let keys = {};
+
+        let laserX = 300, laserY = 150;
+        let laserTargetX = 300, laserTargetY = 150;
+        let laserSpeed = 4;
+        
+        let saldoBank = parseInt(localStorage.getItem('maling_saldo_bank')) || 0;
+        let bonusWaktuMurni = parseInt(localStorage.getItem('maling_bonus_waktu')) || 0;
+        let laserBaseSpeed = parseFloat(localStorage.getItem('maling_laser_speed')) || 4.0;
+
+        let sisaWaktu = 35;
+        let uangDiKantong = 0;
+        let loopUtama = null;
+        let gameAktif = false;
+
+        const daftarBarangMaster = [
+            { nama: "💵 Duit", harga: 5000000 },
+            { nama: "📺 TV LED", harga: 3500000 },
+            { nama: "🖥️ Monitor", harga: 4500000 },
+            { nama: "💻 Laptop", harga: 15000000 },
+            { nama: "🧳 PC Gaming", harga: 20000000 }
+        ];
+        let barangAktif = [];
+
+        // Input Keyboard (PC/Laptop)
+        window.addEventListener('keydown', (e) => { 
+            keys[e.key.toLowerCase()] = true; 
+            if(e.key === " ") e.preventDefault(); 
+        });
+        window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+        // Input Sentuh D-Pad (HP/Tablet)
+        const setupMobileControl = (id, keyName) => {
+            const btn = document.getElementById(id);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyName] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyName] = false; });
+            // Support Mouse click di Desktop tester modal mobile
+            btn.addEventListener('mousedown', () => { keys[keyName] = true; });
+            btn.addEventListener('mouseup', () => { keys[keyName] = false; });
+        };
+
+        setupMobileControl('btn-up', 'w');
+        setupMobileControl('btn-down', 's');
+        setupMobileControl('btn-left', 'a');
+        setupMobileControl('btn-right', 'd');
+
+        // Tombol Ambil Item di HP
+        document.getElementById('btn-grab-item').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            keys[' '] = true;
+        });
+        document.getElementById('btn-grab-item').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            keys[' '] = false;
+        });
+        document.getElementById('btn-grab-item').addEventListener('mousedown', () => { keys[' '] = true; });
+        document.getElementById('btn-grab-item').addEventListener('mouseup', () => { keys[' '] = false; });
+
+
+        function bukaModal(id) { gameAktif = false; document.getElementById(id).style.display = "flex"; }
+        function tutupModal(id) { 
+            document.getElementById(id).style.display = "none"; 
+            if (document.getElementById('endScreen').style.display !== "flex") {
+                gameAktif = true; 
+            }
+        }
+
+        function ubahKecepatanMaling() {
+            playerSpeed = playerSpeed === 8 ? 12 : 8;
+            document.getElementById('lblSpeed').innerText = playerSpeed;
+        }
+        
+        function toggleSuara() { 
+            soundEnabled = !soundEnabled; 
+            alert(soundEnabled ? "Suara Aktif 🔊" : "Suara Senyap 🔇"); 
+        }
+
+        function resetTotalUang() {
+            if(confirm("Apakah kamu yakin ingin menghapus semua tabungan uang di Bank?")) {
+                localStorage.clear();
+                saldoBank = 0;
+                bonusWaktuMurni = 0;
+                laserBaseSpeed = 4;
+                updateHUD();
+                alert("Data berhasil direset!");
+                tutupModal('settingsModal');
+                initGame();
+            }
+        }
+
+        function beliBuff(jenis) {
+            if (jenis === 'waktu') {
+                if (saldoBank >= 15000000) {
+                    saldoBank -= 15000000;
+                    bonusWaktuMurni += 5;
+                    localStorage.setItem('maling_saldo_bank', saldoBank);
+                    localStorage.setItem('maling_bonus_waktu', bonusWaktuMurni);
+                    alert("Sukses upgrade! Waktu bermain bertambah +5 detik selamanya.");
+                } else { alert("Saldo Bank tidak cukup (Butuh Rp 15 Juta)!"); }
+            } else if (jenis === 'lambat') {
+                if (saldoBank >= 25000000) {
+                    if (laserBaseSpeed <= 1.8) {
+                        alert("CCTV sudah mencapai batas paling lambat!");
+                        return;
+                    }
+                    saldoBank -= 25000000;
+                    laserBaseSpeed = Math.max(1.6, laserBaseSpeed - 0.6);
+                    localStorage.setItem('maling_saldo_bank', saldoBank);
+                    localStorage.setItem('maling_laser_speed', laserBaseSpeed);
+                    alert("Sukses! CCTV diperlambat selamanya.");
+                } else { alert("Saldo Bank tidak cukup (Butuh Rp 25 Juta)!"); }
+            }
+            updateHUD();
+        }
+
+        function updateHUD() {
+            document.getElementById('txtBank').innerText = "Rp " + saldoBank.toLocaleString('id-ID');
+            document.getElementById('txtHasil').innerText = "Rp " + uangDiKantong.toLocaleString('id-ID');
+        }
+
+        function initGame() {
+            if(loopUtama) cancelAnimationFrame(loopUtama);
+            document.querySelectorAll('.arena .item').forEach(e => e.remove());
+            document.getElementById('endScreen').style.display = "none";
+
+            const arena = document.getElementById('arena');
+            playerX = 40; 
+            playerY = 40;
+            sisaWaktu = 35 + bonusWaktuMurni; 
+            uangDiKantong = 0;
+            laserSpeed = laserBaseSpeed;
+            
+            laserX = arena.clientWidth / 2;
+            laserY = arena.clientHeight / 2;
+            laserTargetX = laserX;
+            laserTargetY = laserY;
+
+            gameAktif = true;
+            updateHUD();
+            document.getElementById('txtWaktu').innerText = Math.ceil(sisaWaktu);
+
+            barangAktif = daftarBarangMaster.map(b => {
+                // Skala batas peletakan item agar pas di layar kecil maupun besar
+                const itemX = Math.random() * (arena.clientWidth - 140) + 70;
+                const itemY = Math.random() * (arena.clientHeight - 80) + 40;
+                
+                const div = document.createElement('div');
+                div.classList.add('item');
+                div.innerText = `${b.nama}\nRp ${b.harga.toLocaleString('id-ID')}`;
+                div.style.left = itemX + 'px';
+                div.style.top = itemY + 'px';
+                arena.appendChild(div);
+
+                return { ...b, x: itemX, y: itemY, element: div, diambil: false };
+            });
+
+            function gameStep() {
+                update();
+                if (gameAktif) {
+                    loopUtama = requestAnimationFrame(gameStep);
+                }
+            }
+            loopUtama = requestAnimationFrame(gameStep);
+        }
+
+        function update() {
+            if (!gameAktif) return;
+
+            const arena = document.getElementById('arena');
+            const player = document.getElementById('player');
+            const laser = document.getElementById('laser');
+
+            // Pergerakan Player
+            if (keys['w'] || keys['arrowup']) playerY = Math.max(20, playerY - playerSpeed);
+            if (keys['s'] || keys['arrowdown']) playerY = Math.min(arena.clientHeight - 20, playerY + playerSpeed);
+            if (keys['a'] || keys['arrowleft']) playerX = Math.max(20, playerX - playerSpeed);
+            if (keys['d'] || keys['arrowright']) playerX = Math.min(arena.clientWidth - 20, playerX + playerSpeed);
+
+            player.style.left = playerX + 'px';
+            player.style.top = playerY + 'px';
+
+            // Kecerdasan AI CCTV
+            let dx = laserTargetX - laserX;
+            let dy = laserTargetY - laserY;
+            let dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist < 15) {
+                laserTargetX = Math.random() * (arena.clientWidth - 100) + 50;
+                laserTargetY = Math.random() * (arena.clientHeight - 100) + 50;
+            } else {
+                laserX += (dx / dist) * laserSpeed;
+                laserY += (dy / dist) * laserSpeed;
+            }
+            laser.style.left = laserX + 'px';
+            laser.style.top = laserY + 'px';
+
+            // Hitung Tabrakan CCTV (Radius 90px karena width sorot adalah 180px)
+            let dX_Laser = laserX - playerX;
+            let dY_Laser = laserY - playerY;
+            let jarakKeLaser = Math.sqrt(dX_Laser * dX_Laser + dY_Laser * dY_Laser);
+
+            if (jarakKeLaser < 90) { 
+                player.style.backgroundColor = '#e74c3c';
+                sisaWaktu -= (1 / 60) * 4; 
+            } else {
+                player.style.backgroundColor = '#34495e';
+            }
+
+            // Hitung Sisa Waktu
+            sisaWaktu -= (1 / 60);
+            document.getElementById('txtWaktu').innerText = Math.max(0, Math.ceil(sisaWaktu));
+            if (sisaWaktu <= 0) {
+                endGame(false);
+                return;
+            }
+
+            // Hitung Pengambilan Item
+            barangAktif.forEach(b => {
+                if (b.diambil) return;
+                
+                let dX_Item = b.x - playerX;
+                let dY_Item = b.y - playerY;
+                let jarakKeItem = Math.sqrt(dX_Item * dX_Item + dY_Item * dY_Item);
+
+                if (jarakKeItem < 50) {
+                    b.element.classList.add('bisa-diambil');
+                    if (keys[' ']) {
+                        b.diambil = true;
+                        b.element.remove();
+                        uangDiKantong += b.harga;
+                        updateHUD();
+                        playSound(587, 0.15);
+                        keys[' '] = false; // Reset otomatis mencegah spam instan touch
+                    }
+                } else {
+                    b.element.classList.remove('bisa-diambil');
+                }
+            });
+
+            if (barangAktif.every(b => b.diambil)) {
+                endGame(true);
+            }
+        }
+
+        function endGame(isWin) {
+            gameAktif = false;
+            if(loopUtama) cancelAnimationFrame(loopUtama);
+            
+            const screen = document.getElementById('endScreen');
+            screen.style.display = "flex";
+
+            if (isWin) {
+                saldoBank += uangDiKantong;
+                localStorage.setItem('maling_saldo_bank', saldoBank);
+
+                document.getElementById('endTitle').innerText = "👑 BERHASIL KABUR!";
+                document.getElementById('endTitle').style.color = "#2ecc71";
+                document.getElementById('endDesc').innerText = `Hebat! Hasil jarahan sebesar Rp ${uangDiKantong.toLocaleString('id-ID')} disimpan di Bank!`;
+            } else {
+                playSound(130, 0.6);
+                document.getElementById('endTitle').innerText = "🚨 TERCIDUK POLISI!";
+                document.getElementById('endTitle').style.color = "#e74c3c";
+                document.getElementById('endDesc').innerText = `Waktu habis! Seluruh barang bawaan disita polisi!`;
+            }
+            updateHUD();
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
